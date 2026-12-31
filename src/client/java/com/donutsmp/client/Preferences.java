@@ -18,6 +18,7 @@ final class Preferences {
     boolean blur = true;
     boolean hud = true;
     boolean wideScan;
+    boolean autoDeepslate;
     boolean amber;
 
     Preferences(Path file) {
@@ -30,6 +31,7 @@ final class Preferences {
             blur = Boolean.parseBoolean(data.getProperty("blur", "true"));
             hud = Boolean.parseBoolean(data.getProperty("hud", "true"));
             wideScan = Boolean.parseBoolean(data.getProperty("wideScan", "false"));
+            autoDeepslate = Boolean.parseBoolean(data.getProperty("autoDeepslate", "false"));
             amber = Boolean.parseBoolean(data.getProperty("amber", "false"));
             for (int slot = 1; slot <= 2; slot++) {
                 String key = "preset." + slot;
@@ -65,6 +67,7 @@ final class Preferences {
         data.setProperty("blur", Boolean.toString(blur));
         data.setProperty("hud", Boolean.toString(hud));
         data.setProperty("wideScan", Boolean.toString(wideScan));
+        data.setProperty("autoDeepslate", Boolean.toString(autoDeepslate));
         data.setProperty("amber", Boolean.toString(amber));
         try {
             Files.createDirectories(file.getParent());

@@ -10,7 +10,7 @@ public final class PreferencesSmoke {
         Path file = Path.of(args[0], "config", "donutsmp.properties");
         Preferences config = new Preferences(file);
         check(config.enabled.isEmpty(), "initial modules are off");
-        check(config.blur && config.hud && !config.amber && !config.wideScan, "appearance defaults");
+        check(config.blur && config.hud && !config.amber && !config.wideScan && !config.autoDeepslate, "appearance defaults");
         check(!config.hasPreset(1), "no initial preset");
         config.toggle(Module.FPS);
         config.toggle(Module.RTP);
@@ -22,11 +22,12 @@ public final class PreferencesSmoke {
         config.amber = true;
         config.hud = false;
         config.wideScan = true;
+        config.autoDeepslate = true;
         config.save();
 
         Preferences restored = new Preferences(file);
         check(restored.enabled.equals(EnumSet.of(Module.COORDS)), "saved module switches reload");
-        check(restored.amber && !restored.hud && restored.wideScan, "settings reload");
+        check(restored.amber && !restored.hud && restored.wideScan && restored.autoDeepslate, "settings reload");
         check(restored.presetSize(1) == 2, "preset size");
         check(restored.hasPreset(2) && restored.presetSize(2) == 0, "empty preset remains a saved preset");
         restored.loadPreset(1);

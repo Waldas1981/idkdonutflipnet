@@ -249,8 +249,17 @@ final class Dashboard extends Screen {
         header(p, m.title, m.group.name + "  /  Module settings", m.group.icon, "", true);
         p.tile("card", 216, 84, 584, 104);
         p.label("ABOUT THIS MODULE", 231, 99, prefs.accent(), true);
-        p.paragraph(m.help, 231, 121, 464, 4, Glass.MUTED);
+        p.paragraph(m.help, 231, 121, 464, m == Module.RTP && prefs.active(m) ? 2 : 4, Glass.MUTED);
         iconToggle(p, "details.toggle", 737, 117, prefs.active(m), () -> prefs.toggle(m));
+        if (m == Module.RTP && prefs.active(m)) {
+            p.rect(231, 153, 549, 1, 0x60556561);
+            p.label("Auto-survey on deepslate", 231, 168, Glass.TEXT, true);
+            p.label("Start a local scan when you reach deep deepslate.", 383, 168, Glass.MUTED, false);
+            iconToggle(p, "details.autoDeepslate", 737, 155, prefs.autoDeepslate, () -> {
+                prefs.autoDeepslate = !prefs.autoDeepslate;
+                prefs.save();
+            });
+        }
         p.tile("rail", 216, 201, 584, 152);
         p.label("LIVE STATUS", 231, 216, prefs.accent(), true);
         List<String> rows = live.details(minecraft, m);

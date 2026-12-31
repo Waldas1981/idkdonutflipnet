@@ -18,9 +18,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
@@ -48,6 +50,8 @@ final class LiveTools {
     private Vec3 previous;
     private ClientPacketListener connection;
     private final RtpSurvey survey = new RtpSurvey();
+    private final DeepslateEntry deepslateEntry = new DeepslateEntry();
+    private boolean onDeepslate;
     private List<VisibleMarkers.Target> visibleTargets = List.of();
     private final KeyMapping rtpKey;
     private BlockPos marker;
@@ -75,6 +79,8 @@ final class LiveTools {
             connection = net;
             if (arrived) survey.arrive();
             else survey.reset();
+            deepslateEntry.reset();
+            onDeepslate = false;
             visibleTargets = List.of();
             findings.clear();
             previous = null;
@@ -93,11 +99,20 @@ final class LiveTools {
         else if (ticks % 20 == 1) updateStaff(mc);
         Vec3 now = p.position();
         boolean looking = mc.gui.screen() == null;
-        if (!prefs.active(Module.RTP)) survey.reset();
-        else {
+        if (!prefs.active(Module.RTP)) {
+            survey.reset();
+            deepslateEntry.reset();
+            onDeepslate = false;
+        } else {
             boolean pending = survey.phase() == RtpSurvey.Phase.WAITING;
             int jump = pending ? 16 : 96;
             if (previous != null && now.distanceToSqr(previous) >= jump * jump) survey.arrive();
+            // Consume the entry even if a survey is already in progress. Don't queue a second one.
+            onDeepslate = onDeepGround(p);
+            if (!prefs.autoDeepslate) deepslateEntry.reset();
+            else if (looking && deepslateEntry.update(onDeepslate) && startLocalSurvey()) {
+                notice(mc, "Deepslate underfoot / local survey started");
+            }
             survey.tick(looking);
         }
         previous = now;
@@ -108,6 +123,14 @@ final class LiveTools {
                 || survey.phase() == RtpSurvey.Phase.LOOKING || !java.util.Collections.disjoint(prefs.enabled, SCANNERS))) {
             scan(p);
         }
+    }
+
+    private boolean onDeepGround(LocalPlayer player) {
+        if (!player.onGround() || !level.dimension().identifier().equals(Identifier.withDefaultNamespace("overworld"))) return false;
+        BlockPos under = player.blockPosition().below();
+        if (under.getY() > 8 || !level.hasChunk(under.getX() >> 4, under.getZ() >> 4)) return false;
+        var ground = level.getBlockState(under);
+        return ground.is(Blocks.DEEPSLATE) || ground.is(Blocks.INFESTED_DEEPSLATE) || ground.is(Blocks.COBBLED_DEEPSLATE);
     }
 
     /** The only command send is reached directly from a deliberate button click or shortcut. */
@@ -292,6 +315,7 @@ final class LiveTools {
                 status.add("Only nearby, exposed blocks count as clues.");
             }
             status.add(survey.directions() + "/8 directions viewed · " + survey.count() + " unique clues");
+            status.add("Y " + mc.player.blockPosition().getY() + " / " + (onDeepslate ? "Deepslate underfoot" : "No deep deepslate underfoot"));
             return status;
         }
         if (SCANNERS.contains(module)) {
@@ -331,7 +355,7 @@ final class LiveTools {
         if (mc.player == null || mc.level == null) return lines;
         var p = mc.player;
         if (prefs.active(Module.RTP)) {
-            lines.add("RTP / " + rtpStatus(mc));
+            lines.add((onDeepslate ? "Deepslate / " : "RTP / ") + rtpStatus(mc));
             var clue = survey.strongest();
             if (clue != null) lines.add("Lead / " + navigation(p, new BlockPos(clue.x(), clue.y(), clue.z())));
             else if (survey.phase() == RtpSurvey.Phase.INCONCLUSIVE) lines.add("Scan here again, or " + rtpHint(mc));

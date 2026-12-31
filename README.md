@@ -5,7 +5,7 @@ A client-side Fabric mod for **Minecraft Java 26.3**. The dashboard follows the 
 ## Build and install
 
 1. Use a **Java 25 JDK**. From this directory run `./gradlew build` (on Windows: `gradlew.bat build`). The first build downloads Gradle and the Minecraft/Fabric dependencies.
-2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.2.0.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
+2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.3.0.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
 3. Join a world and press **`[`**. Use the category rail or **Ctrl+F** to search across all categories. Click a switch to enable a module, or click its card/gear for details and live status. **Esc** goes back or closes the dashboard. Shortcuts can be rebound in **Options → Controls → Key Binds → DonutSmp**.
 
 The folder button saves or restores two presets. The grid lists every module; the gear controls blur, HUD visibility, and mint/amber accents. Toggles start off and persist in `config/donutsmp.properties` under the launcher profile. Session observations and quick markers are not saved to disk.
@@ -25,6 +25,8 @@ The folder button saves or restores two presets. The grid lists every module; th
 | Netherite Finder | Records exposed ancient debris in the Nether. |
 | Anti Trap | Warns about lava or steep drops immediately ahead. It does not stop movement or damage. |
 
+**Auto-survey on deepslate** is an optional switch on the RTP Base Finder card. It starts a local survey after you spend about a second standing on deepslate or cobbled deepslate at Y 8 or lower (measured at the floor block, in the Overworld). It starts only once per visit. Spend four seconds off deep deepslate to rearm it. It doesn’t move your player, run `/rtp`, or send a position to the server.
+
 **Visible ESP** under Render draws first-person brackets over nearby exposed blocks. Mint highlights valuables, orange highlights ancient debris, gold highlights structure clues, and lilac highlights geodes. The markers don’t reveal hidden blocks or players behind walls.
 
 The other categories include armor, health and hunger alerts, ping, FPS, coordinates, a session timer, a local waypoint, and opt-in shortcuts for copying coordinates (`K`) and setting a marker (`M`).
@@ -33,7 +35,7 @@ Finders are **line-of-sight clues**, not hidden-base or buried-ore detectors, an
 
 ## Verify
 
-- `./tests/check.sh` checks preference persistence, saved presets, unknown module IDs, module search, and RTP survey states without launching Minecraft.
+- `./tests/check.sh` checks preference persistence, saved presets, unknown module IDs, module search, RTP survey states, and the deepslate entry trigger without launching Minecraft.
 - `./gradlew runClient` opens a local dev client. In a test world, open the dashboard with `[`, toggle **Coordinates**, close it, and confirm the HUD shows your position. Set a marker from the **Waypoint** details page and enable it. Reopen the dashboard, search for `better finder`, change its mode, and test a profile save/load. Check the layout at multiple GUI scales and verify settings after a restart.
 - Enable **Lucky Finder** in a test world, look at an exposed ore, then face a wall with ore buried behind it. Only the exposed block should create a new observation. Move close to a four-block drop with **Anti Trap** enabled to check the HUD warning.
 

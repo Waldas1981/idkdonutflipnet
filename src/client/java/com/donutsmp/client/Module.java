@@ -17,7 +17,7 @@ enum Module {
     SPAWNER(Group.DONUT, "Spawner Order", "Track bones and arrows in your inventory.", false,
             "Tally your current bones and arrows before making a manual order. Does not drop, sell, or move items automatically."),
     RTP(Group.DONUT, "Rtp Base Finder", "Guided sweep with evidence, directions and pins.", false,
-            "Scan here or request one /rtp. Follow the HUD to check eight directions. Nearby storage plus another visible clue suggests a possible structure. Pin the lead to navigate back to it."),
+            "Scan here or request one /rtp. Follow the HUD compass. Nearby storage and another visible clue suggest a structure. Pin a lead to find it again."),
     TUNNEL(Group.DONUT, "Tunnel Base Finder", "Recognize narrow passages you can see.", false,
             "Checks visible underground floors for two-block-high passages with opposing walls. Natural passages can also match."),
     NETHERITE(Group.DONUT, "Netherite Finder", "Notifies you when ancient debris is in view.", false,
