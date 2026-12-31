@@ -22,16 +22,30 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
+      - name: Install virtual display dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
       - name: Run Minecraft client integration test
         timeout-minutes: 6
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest
+        run: |
+          mkdir -p build
+          if ! xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest --console=plain > build/client-integration.log 2>&1; then
+            tail -80 build/client-integration.log
+            details=$(tail -55 build/client-integration.log)
+            details=${details//'%'/'%25'}
+            details=${details//$'\n'/'%0A'}
+            details=${details//$'\r'/'%0D'}
+            printf '::error title=Minecraft client integration failed::%s\n' "$details"
+            exit 1
+          fi
+          tail -20 build/client-integration.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: DonutSmp-client-test
           path: |
+            build/client-integration.log
             build/run/clientGameTest/screenshots/
             build/run/clientGameTest/logs/latest.log
             build/run/clientGameTest/crash-reports/
