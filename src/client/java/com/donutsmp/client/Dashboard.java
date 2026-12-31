@@ -176,7 +176,7 @@ final class Dashboard extends Screen {
         iconButton(p, "settings", "settings", new Box(772, SEARCH_Y, 44, 48), page == Page.SETTINGS, () -> show(Page.SETTINGS));
     }
 
-    private List<Module> shown() {
+    List<Module> shown() {
         String query = search.getValue().strip().toLowerCase(Locale.ROOT);
         return Arrays.stream(Module.values())
                 .filter(m -> !query.isEmpty() ? m.matches(query) : library || m.group == group)
@@ -243,6 +243,8 @@ final class Dashboard extends Screen {
         p.toggle(x + 232, y + 26, active, prefs.accent());
     }
 
+    List<String> liveStatus(Module module) { return live.details(minecraft, module); }
+
     private void details(Glass p) {
         if (selected == null) { show(Page.MODULES); return; }
         var m = selected;
@@ -262,7 +264,7 @@ final class Dashboard extends Screen {
         }
         p.tile("rail", 216, 201, 584, 152);
         p.label("LIVE STATUS", 231, 216, prefs.accent(), true);
-        List<String> rows = live.details(minecraft, m);
+        List<String> rows = liveStatus(m);
         String inactive = "Module disabled. Enable it to collect observations.";
         boolean needsToggle = m == Module.SUS_CHUNK || m == Module.CHUNK_PLUS || m == Module.LUCKY || m == Module.STAFF
                 || m == Module.CHUNK || m == Module.RTP || m == Module.TUNNEL || m == Module.NETHERITE || m == Module.TRAP || m == Module.VISIBLE_ESP;

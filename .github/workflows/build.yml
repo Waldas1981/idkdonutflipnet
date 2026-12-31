@@ -21,3 +21,18 @@ jobs:
           name: DonutSmp-Fabric-26.3
           path: build/libs/*.jar
           if-no-files-found: error
+
+      - name: Run Minecraft client integration test
+        timeout-minutes: 6
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DonutSmp-client-test
+          path: |
+            build/run/clientGameTest/screenshots/
+            build/run/clientGameTest/logs/latest.log
+            build/run/clientGameTest/crash-reports/
+          if-no-files-found: ignore
