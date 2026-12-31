@@ -11,6 +11,7 @@ import org.lwjgl.sdl.SDLScancode;
 
 public final class DonutClientGameTest implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context) {
+        System.out.println("DONUT_TEST: opening a local test world");
         var config = FabricLoader.getInstance().getConfigDir().resolve("donutsmp.properties");
         try (var world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -18,6 +19,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
             var input = context.getInput();
             input.pressKey(SDLScancode.SDL_SCANCODE_LEFTBRACKET);
             context.waitForScreen(Dashboard.class);
+            System.out.println("DONUT_TEST: dashboard opened");
             context.takeScreenshot("donutsmp-dashboard");
 
             input.holdControl();
@@ -35,6 +37,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
             click(context, 758, 169);
             var saved = new Preferences(config);
             check(saved.active(Module.RTP) && saved.autoDeepslate, "module switch and automatic terrain option saved");
+            System.out.println("DONUT_TEST: search and settings persisted");
             context.takeScreenshot("donutsmp-survey-settings");
             input.pressKey(SDLScancode.SDL_SCANCODE_LEFTBRACKET);
             context.waitForScreen(null);
@@ -64,11 +67,13 @@ public final class DonutClientGameTest implements FabricClientGameTest {
             });
             click(context, 265, 350);
             context.takeScreenshot("donutsmp-survey-result");
+            System.out.println("DONUT_TEST: live survey passed");
         }
     }
 
     private static void click(ClientGameTestContext context, int x, int y) {
-        context.waitTick();
+        // Fabric Client GameTest normally advances ticks without extracting screen frames.
+        context.takeScreenshot("interaction-" + x + "-" + y);
         context.runOnClient(mc -> {
             var screen = (Dashboard) mc.gui.screen();
             double scale = Math.min(screen.width * 0.90 / 816, screen.height * 0.86 / 502);

@@ -30,7 +30,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           mkdir -p build
-          if ! xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest --console=plain > build/client-integration.log 2>&1; then
+          if ! timeout --kill-after=15s 170s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest --console=plain > build/client-integration.log 2>&1; then
             tail -80 build/client-integration.log
             details=$(tail -55 build/client-integration.log)
             details=${details//'%'/'%25'}
