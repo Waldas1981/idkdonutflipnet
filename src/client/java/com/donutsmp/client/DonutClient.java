@@ -16,21 +16,31 @@ public final class DonutClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         var prefs = new Preferences(FabricLoader.getInstance().getConfigDir().resolve("donutsmp.properties"));
-        var live = new LiveTools(prefs);
         var group = KeyMapping.Category.register(id("controls"));
         var open = key("open", SDLScancode.SDL_SCANCODE_LEFTBRACKET, group);
         var copy = key("copy", InputConstants.KEY_K, group);
         var mark = key("marker", InputConstants.KEY_M, group);
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            live.tick(mc);
-            while (open.consumeClick()) {
-                if (mc.gui.screen() == null && mc.player != null) mc.gui.setScreen(new Dashboard(prefs, live, open));
-            }
-            while (copy.consumeClick()) {
-                if (mc.gui.screen() == null && prefs.active(Module.COPY)) live.copyPosition(mc);
-            }
-            while (mark.consumeClick()) {
-                if (mc.gui.screen() == null && prefs.active(Module.MARK)) live.mark(mc);
+        var rtp = key("rtp", InputConstants.KEY_J, group);
+        var live = new LiveTools(prefs, rtp);
+        VisibleMarkers.install(prefs, live);
+        ClientTickEvents.END_CLIENT_TICK.register(new ClientTickEvents.EndTick() {
+            private boolean rtpHeld;
+
+            @Override public void onEndTick(Minecraft mc) {
+                live.tick(mc);
+                boolean rtpPressed = rtp.consumeClick();
+                while (rtp.consumeClick()) { /* coalesce repeat events */ }
+                if (rtpPressed && !rtpHeld && mc.gui.screen() == null) live.requestRtp(mc);
+                rtpHeld = rtp.isDown();
+                while (open.consumeClick()) {
+                    if (mc.gui.screen() == null && mc.player != null) mc.gui.setScreen(new Dashboard(prefs, live, open));
+                }
+                while (copy.consumeClick()) {
+                    if (mc.gui.screen() == null && prefs.active(Module.COPY)) live.copyPosition(mc);
+                }
+                while (mark.consumeClick()) {
+                    if (mc.gui.screen() == null && prefs.active(Module.MARK)) live.mark(mc);
+                }
             }
         });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("hud"), (graphics, delta) -> {

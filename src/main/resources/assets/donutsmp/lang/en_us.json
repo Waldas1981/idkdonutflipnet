@@ -2,5 +2,6 @@
   "key.category.donutsmp.controls": "DonutSmp",
   "key.donutsmp.open": "Open DonutSmp dashboard",
   "key.donutsmp.copy": "Copy current coordinates",
-  "key.donutsmp.marker": "Save current position"
+  "key.donutsmp.marker": "Save current position",
+  "key.donutsmp.rtp": "Request one random teleport"
 }

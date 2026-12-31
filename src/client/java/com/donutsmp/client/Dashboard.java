@@ -256,7 +256,7 @@ final class Dashboard extends Screen {
         List<String> rows = live.details(minecraft, m);
         String inactive = "Module disabled. Enable it to collect observations.";
         boolean needsToggle = m == Module.SUS_CHUNK || m == Module.CHUNK_PLUS || m == Module.LUCKY || m == Module.STAFF
-                || m == Module.CHUNK || m == Module.RTP || m == Module.TUNNEL || m == Module.NETHERITE || m == Module.TRAP;
+                || m == Module.CHUNK || m == Module.RTP || m == Module.TUNNEL || m == Module.NETHERITE || m == Module.TRAP || m == Module.VISIBLE_ESP;
         if (!prefs.active(m) && needsToggle) rows = List.of(inactive);
         for (int i = 0; i < Math.min(rows.size(), 6); i++) p.fit(rows.get(i), 231, 241 + i * 15, 549, Glass.TEXT, false);
         if (rows.size() > 6) p.label("+ " + (rows.size() - 6) + " more (copy for full list)", 231, 332, Glass.QUIET, false);
@@ -270,6 +270,11 @@ final class Dashboard extends Screen {
         if (m == Module.CHUNK_PLUS) button(p, "details.mode", prefs.wideScan ? "Mode: Wide" : "Mode: Calm", new Box(344, 367, 130, 31), () -> {
             prefs.wideScan = !prefs.wideScan;
             prefs.save();
+        });
+        if (m == Module.RTP && live.canRequestRtp(minecraft)) button(p, "details.rtp", "Send /rtp once", new Box(344, 367, 130, 31), () -> {
+            // Close our screen before requesting, so any server teleport menu can open normally.
+            onClose();
+            live.requestRtp(minecraft);
         });
         if (m == Module.WAYPOINT || m == Module.MARK) button(p, "details.mark", "Mark position", new Box(344, 367, 130, 31), () -> {
             live.mark(minecraft);

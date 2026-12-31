@@ -3,13 +3,16 @@ package com.donutsmp.client;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,6 +23,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class LiveTools {
@@ -42,22 +46,40 @@ final class LiveTools {
     private final EnumMap<Module, Finding> findings = new EnumMap<>(Module.class);
     private ClientLevel level;
     private Vec3 previous;
+    private ClientPacketListener connection;
+    private final RtpSurvey survey = new RtpSurvey();
+    private List<VisibleMarkers.Target> visibleTargets = List.of();
+    private final KeyMapping rtpKey;
     private BlockPos marker;
     private List<String> staff = List.of();
     private String trap;
-    private long ticks, rtpUntil;
+    private long ticks;
 
-    LiveTools(Preferences prefs) { this.prefs = prefs; }
+    LiveTools(Preferences prefs, KeyMapping rtpKey) {
+        this.prefs = prefs;
+        this.rtpKey = rtpKey;
+    }
+
+    List<VisibleMarkers.Target> visibleTargets(ClientLevel world) {
+        return world == level ? visibleTargets : List.of();
+    }
 
     void tick(Minecraft mc) {
-        if (level != mc.level) {
+        var net = mc.getConnection();
+        if (level != mc.level || connection != net) {
+            boolean arrived = net != null && net == connection && level != null && mc.level != null
+                    && prefs.active(Module.RTP) && survey.phase() == RtpSurvey.Phase.WAITING;
             level = mc.level;
+            connection = net;
+            if (arrived) survey.arrive();
+            else survey.reset();
+            visibleTargets = List.of();
             findings.clear();
             previous = null;
             marker = null;
             staff = List.of();
             trap = null;
-            ticks = rtpUntil = 0;
+            ticks = 0;
         }
         LocalPlayer p = mc.player;
         if (p == null || level == null) return;
@@ -66,16 +88,53 @@ final class LiveTools {
         if (!prefs.active(Module.STAFF)) staff = List.of();
         else if (ticks % 20 == 1) updateStaff(mc);
         Vec3 now = p.position();
-        if (!prefs.active(Module.RTP)) rtpUntil = 0;
-        else if (previous != null && now.distanceToSqr(previous) >= 96 * 96) {
-            rtpUntil = ticks + 1200;
-            findings.remove(Module.RTP);
+        boolean looking = mc.gui.screen() == null;
+        if (!prefs.active(Module.RTP)) survey.reset();
+        else {
+            boolean pending = survey.phase() == RtpSurvey.Phase.WAITING;
+            int jump = pending ? 16 : 96;
+            if (previous != null && now.distanceToSqr(previous) >= jump * jump) survey.arrive();
+            survey.tick(looking);
         }
         previous = now;
+        if (!prefs.active(Module.VISIBLE_ESP)) visibleTargets = List.of();
         if (ticks % 6 == 0) trap = prefs.active(Module.TRAP) ? inspectPath(p) : null;
-        if (mc.gui.screen() == null && ticks % 8 == 0 && !java.util.Collections.disjoint(prefs.enabled, SCANNERS)) {
+        if (looking && ticks % 8 == 0 && (prefs.active(Module.VISIBLE_ESP)
+                || survey.phase() == RtpSurvey.Phase.LOOKING || !java.util.Collections.disjoint(prefs.enabled, SCANNERS))) {
             scan(p);
         }
+    }
+
+    /** The only command send is reached directly from a deliberate button click or shortcut. */
+    boolean requestRtp(Minecraft mc) {
+        var net = mc.getConnection();
+        if (!prefs.active(Module.RTP) || net == null || mc.isLocalServer() || mc.player == null || mc.level == null) return false;
+        if (!survey.request()) return false;
+        net.sendCommand("rtp");
+        notice(mc, "RTP requested once. Follow the server's prompt if one appears.");
+        return true;
+    }
+
+    boolean canRequestRtp(Minecraft mc) {
+        return prefs.active(Module.RTP) && mc.getConnection() != null && !mc.isLocalServer()
+                && survey.phase() != RtpSurvey.Phase.WAITING && survey.phase() != RtpSurvey.Phase.LOOKING;
+    }
+
+    private String rtpHint(Minecraft mc) {
+        String key = rtpKey.isUnbound() ? "Dashboard > Send /rtp" : rtpKey.getTranslatedKeyMessage().getString() + " sends /rtp once";
+        return mc.isLocalServer() ? "Use a long teleport in this world to test the survey" : key;
+    }
+
+    private String rtpStatus(Minecraft mc) {
+        return switch (survey.phase()) {
+            case READY -> rtpHint(mc);
+            case WAITING -> "Awaiting teleport (" + survey.seconds() + "s) / follow server prompts";
+            case LOOKING -> "Look around (" + survey.seconds() + "s) / " + survey.count() + " visible clues";
+            case FOUND -> "Possible structure / inspect the visible clues";
+            case EMPTY -> "No visible clues / " + rtpHint(mc);
+            case INCONCLUSIVE -> "No confirmed cluster / " + rtpHint(mc);
+            case TIMED_OUT -> "Teleport not observed / " + rtpHint(mc);
+        };
     }
 
     private void updateStaff(Minecraft mc) {
@@ -112,36 +171,54 @@ final class LiveTools {
         Vec3 forward = p.getLookAngle();
         Vec3 side = new Vec3(-forward.z, 0, forward.x).normalize();
         Vec3 up = side.cross(forward);
-        Set<BlockPos> hits = new LinkedHashSet<>();
+        var hits = new LinkedHashMap<BlockPos, BlockHitResult>();
         double[] spread = {-0.36, -0.18, 0, 0.18, 0.36};
         for (double x : spread) {
             for (double y : spread) {
                 Vec3 end = eye.add(forward.add(side.scale(x)).add(up.scale(y)).normalize().scale(24));
                 var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-                if (hit.getType() == HitResult.Type.BLOCK) hits.add(hit.getBlockPos());
+                if (hit.getType() == HitResult.Type.BLOCK) hits.putIfAbsent(hit.getBlockPos(), hit);
             }
         }
+        var hints = new ArrayList<VisibleMarkers.Target>();
+        var visibleClues = new ArrayList<RtpSurvey.Clue>();
         EnumMap<Module, Finding> nearest = new EnumMap<>(Module.class);
-        for (BlockPos pos : hits) {
+        for (var hit : hits.values()) {
+            BlockPos pos = hit.getBlockPos();
             BlockState state = level.getBlockState(pos);
             String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
             boolean underground = !level.canSeeSky(pos.above()) && pos.getY() < 64;
             boolean clue = STORAGE.contains(id) || LIGHTS.contains(id);
-            if (underground && GEODE.contains(id)) record(nearest, Module.SUS_CHUNK, "Geode clue", pos, eye);
+            boolean ancient = id.equals("ancient_debris") && level.dimension().identifier().getPath().equals("the_nether");
+            boolean valuable = VALUABLES.contains(id);
+            boolean geode = underground && GEODE.contains(id);
+            if (geode) record(nearest, Module.SUS_CHUNK, "Geode clue", pos, eye);
             if (underground && (clue || prefs.wideScan && CONSTRUCTION.contains(id))) {
                 record(nearest, Module.CHUNK_PLUS, displayName(id), pos, eye);
             }
-            if (VALUABLES.contains(id)) record(nearest, Module.LUCKY, displayName(id), pos, eye);
+            if (valuable) record(nearest, Module.LUCKY, displayName(id), pos, eye);
             if (underground && clue) record(nearest, Module.CHUNK, "Chunk " + (pos.getX() >> 4) + ", " + (pos.getZ() >> 4), pos, eye);
-            if (ticks < rtpUntil && (clue || CONSTRUCTION.contains(id))) record(nearest, Module.RTP, displayName(id), pos, eye);
+            RtpSurvey.Kind kind = STORAGE.contains(id) ? RtpSurvey.Kind.STORAGE : LIGHTS.contains(id) ? RtpSurvey.Kind.LIGHT
+                    : CONSTRUCTION.contains(id) ? RtpSurvey.Kind.WORKSPACE : null;
+            if (kind != null && survey.phase() == RtpSurvey.Phase.LOOKING) {
+                visibleClues.add(new RtpSurvey.Clue(kind, pos.getX(), pos.getY(), pos.getZ(), displayName(id)));
+            }
+            if (prefs.active(Module.VISIBLE_ESP) && (ancient || valuable || geode || kind != null)) {
+                var normal = hit.getDirection();
+                Vec3 inside = hit.getLocation().add(-normal.getStepX() * .02, -normal.getStepY() * .02, -normal.getStepZ() * .02);
+                int color = ancient ? 0xFFFFAC7C : valuable ? 0xFFAEFBE1 : geode ? 0xFFD5B1FF : 0xFFFFD99B;
+                hints.add(new VisibleMarkers.Target(pos, inside, displayName(id), color));
+            }
             if (prefs.active(Module.TUNNEL) && underground && passage(pos.above())) {
                 record(nearest, Module.TUNNEL, "Narrow passage", pos.above(), eye);
             }
-            if (id.equals("ancient_debris") && level.dimension().identifier().getPath().equals("the_nether")) {
+            if (ancient) {
                 record(nearest, Module.NETHERITE, "Ancient debris", pos, eye);
             }
         }
         findings.putAll(nearest);
+        survey.observe(visibleClues);
+        visibleTargets = hints.stream().sorted(Comparator.comparingDouble(t -> t.point().distanceToSqr(eye))).limit(4).toList();
     }
 
     private boolean passage(BlockPos feet) {
@@ -165,8 +242,9 @@ final class LiveTools {
         if (SCANNERS.contains(module)) {
             Finding value = findings.get(module);
             if (module == Module.RTP) {
-                var state = ticks < rtpUntil ? ((rtpUntil - ticks + 19) / 20) + "s left in the survey window" : "Waiting for a long jump";
-                return value == null ? List.of(state, "No visible clues logged") : List.of(state, value.line());
+                var clue = survey.strongest();
+                return clue == null ? List.of(rtpStatus(mc), "Only visible, nearby clues are checked.")
+                        : List.of(rtpStatus(mc), clue.name() + " / " + clue.location(), survey.count() + " unique clues in this survey");
             }
             return List.of(value == null ? "Nothing seen yet. Look around with the dashboard closed." : value.line());
         }
@@ -183,6 +261,8 @@ final class LiveTools {
                 }
                 yield List.of("Bones: " + bones + "  /  Arrows: " + arrows);
             }
+            case VISIBLE_ESP -> visibleTargets.isEmpty() ? List.of("No matching blocks in view.", "Mint: valuables / amber: structures / lilac: geodes")
+                    : visibleTargets.stream().map(t -> t.name() + " / " + coordinates(t.block())).toList();
             case TRAP -> List.of(trap == null ? "No immediate hazard detected" : trap);
             case ARMOR -> List.of(armor(p));
             case HEALTH -> List.of((Math.ceil(p.getHealth()) / 2) + " hearts");
@@ -200,6 +280,14 @@ final class LiveTools {
         List<String> lines = new ArrayList<>();
         if (mc.player == null || mc.level == null) return lines;
         var p = mc.player;
+        if (prefs.active(Module.RTP)) {
+            lines.add("RTP / " + rtpStatus(mc));
+            var clue = survey.strongest();
+            if (clue != null) lines.add(clue.name() + " / " + clue.location());
+        }
+        if (prefs.active(Module.VISIBLE_ESP) && !visibleTargets.isEmpty()) {
+            lines.add("Visible ESP / " + visibleTargets.getFirst().name());
+        }
         if (prefs.active(Module.TRAP) && trap != null) lines.add(trap);
         if (prefs.active(Module.HEALTH) && p.getHealth() <= 8) lines.add("Low health / " + (Math.ceil(p.getHealth()) / 2) + " hearts");
         if (prefs.active(Module.ARMOR)) {
@@ -215,7 +303,7 @@ final class LiveTools {
         if (prefs.active(Module.STAFF) && !staff.isEmpty()) lines.add(staff.size() + " public staff labels");
         if (prefs.active(Module.SPAWNER)) lines.addAll(details(mc, Module.SPAWNER));
         for (var entry : findings.entrySet()) {
-            if (prefs.active(entry.getKey()) && (entry.getKey() != Module.RTP || ticks < rtpUntil)) lines.add(entry.getValue().line());
+            if (prefs.active(entry.getKey())) lines.add(entry.getValue().line());
         }
         return lines;
     }
