@@ -30,7 +30,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
 
             // Return to Donut, open the RTP dossier, and enable local terrain automation via the actual UI.
             click(context, 78, 244);
-            click(context, 538, 282);
+            click(context, 265, 350);
             click(context, 758, 132);
             click(context, 758, 169);
             var saved = new Preferences(config);
@@ -62,7 +62,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
                 check(rows.stream().anyMatch(s -> s.contains("Deepslate underfoot")), "deepslate detected in a real world");
                 check(rows.stream().anyMatch(s -> s.contains("Possible structure")), "survey discovers the two visible test clues: " + rows);
             });
-            click(context, 538, 282);
+            click(context, 265, 350);
             context.takeScreenshot("donutsmp-survey-result");
         }
     }
