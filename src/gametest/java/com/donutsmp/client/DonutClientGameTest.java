@@ -43,7 +43,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
             check(pos.below().getY() <= 8, "test flat world starts at deepslate depth");
             var chest = pos.offset(-1, 1, 4);
             var workbench = pos.offset(1, 1, 4);
-            world.runOnServer(server -> {
+            world.getServer().runOnServer(server -> {
                 var level = world.getConnection().getServerLevel();
                 level.setBlockAndUpdate(pos.below(), Blocks.DEEPSLATE.defaultBlockState());
                 level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());

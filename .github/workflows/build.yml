@@ -15,7 +15,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - run: ./tests/check.sh
-      - run: ./gradlew build
+      - run: ./gradlew build gametestClasses
       - uses: actions/upload-artifact@v4
         with:
           name: DonutSmp-Fabric-26.3
