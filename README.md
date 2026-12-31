@@ -5,8 +5,8 @@ A client-side Fabric mod for **Minecraft Java 26.3**. The dashboard follows the 
 ## Build and install
 
 1. Use a **Java 25 JDK**. From this directory run `./gradlew build` (on Windows: `gradlew.bat build`). The first build downloads Gradle and the Minecraft/Fabric dependencies.
-2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.3.1.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
-3. Join a world and press **`[`**. Use the category rail or **Ctrl+F** to search across all categories. Click a switch to enable a module, or click its card/gear for details and live status. **Esc** goes back or closes the dashboard. Shortcuts can be rebound in **Options → Controls → Key Binds → DonutSmp**.
+2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.4.0.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
+3. Join a world and press **`[`**. Use the category rail or **Ctrl+F** to search across all categories. Try `@render #enabled`, `@donut #new`, or `#disabled`. Combine filters with ordinary words, such as `@render #enabled fps`. Click a switch to enable a module, or click its card/gear for details and live status. **Esc** goes back or closes the dashboard. Shortcuts can be rebound in **Options → Controls → Key Binds → DonutSmp**.
 
 The folder button saves or restores two presets. Its **Exploration Quick Start** turns on the main exploration tools and HUD without discarding other choices. The grid lists every module; the gear controls blur, HUD visibility, and mint/amber accents. Toggles start off and persist in `config/donutsmp.properties` under the launcher profile. Session observations and quick markers are not saved to disk.
 
@@ -43,3 +43,5 @@ Finders are **line-of-sight clues**, not hidden-base or buried-ore detectors, an
 The included dashboard font is Manrope (SIL Open Font License 1.1; see `src/main/resources/assets/donutsmp/font/OFL-Manrope.txt`).
 
 For a manual RTP test, enable **Rtp Base Finder** in a local test world and use **Scan here**. Put a chest and crafting table near each other and look at both. The HUD should report a possible structure; viewing all eight directions in empty terrain should end with a manual retry prompt, while an incomplete sweep should be marked partial. A heading indicates where you looked, not that every block in that direction was checked. Use **Render → Waypoint → Clear marker** to remove a pin. To test **Visible ESP**, look at an exposed diamond ore, then put an opaque block between you and the ore and verify its bracket disappears.
+
+See [Third-party code and licenses](THIRD_PARTY.md) for source links and the scope of the reused code.

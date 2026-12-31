@@ -45,7 +45,16 @@ public final class PreferencesSmoke {
         check(quick.hud && quick.enabled.containsAll(EnumSet.of(Module.RTP, Module.VISIBLE_ESP, Module.TRAP,
                 Module.COORDS, Module.WAYPOINT, Module.HEALTH)), "quick start restores HUD and retains other toggles");
         check(!quick.autoDeepslate && quick.presetSize(1) == 1, "quick start leaves automation and saved presets alone");
-        check(Module.CHUNK_PLUS.matches("better finder") && !Module.CHUNK.matches("better finder"), "multiword search");
+        var text = ModuleQuery.parse("  BETTER finder   ");
+        check(text.matches(Module.CHUNK_PLUS, false) && !text.matches(Module.CHUNK, false), "multiword search");
+        check(ModuleQuery.parse("@ren #enabled fps").matches(Module.FPS, true), "combine category, state and text");
+        check(!ModuleQuery.parse("@render #enabled").matches(Module.FPS, false), "disabled module excluded");
+        check(ModuleQuery.parse("@donut #new").matches(Module.CHUNK_PLUS, false), "new filter");
+        check(!ModuleQuery.parse("@donut #new").matches(Module.CHUNK, true), "older module excluded");
+        check(ModuleQuery.parse("#disabled").matches(Module.FPS, false), "disabled filter");
+        check(!ModuleQuery.parse("#unknown").matches(Module.FPS, false), "unknown filter does not match");
+        check(!ModuleQuery.parse("@").matches(Module.FPS, false), "empty category does not match everything");
+        check(ModuleQuery.parse(" ").isEmpty(), "blank restores regular list");
         try (var files = Files.list(file.getParent())) {
             check(files.count() == 1, "temporary files removed");
         }

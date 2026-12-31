@@ -3,6 +3,7 @@ package com.donutsmp.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingContext;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -62,7 +63,10 @@ public final class DonutClient implements ClientModInitializer {
 
     static Identifier id(String path) { return Identifier.fromNamespaceAndPath("donutsmp", path); }
 
+    // Adapted from Fabric API's KeyMappingContextTest (Apache-2.0; see META-INF/licenses).
     private static KeyMapping key(String name, int code, KeyMapping.Category category) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.donutsmp." + name, InputConstants.Type.KEYBOARD, code, category));
+        return KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.donutsmp." + name, InputConstants.Type.KEYBOARD, code, category),
+                KeyMappingContext.IN_GAME);
     }
 }

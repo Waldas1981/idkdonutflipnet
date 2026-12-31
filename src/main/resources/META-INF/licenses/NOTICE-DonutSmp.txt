@@ -1,0 +1,10 @@
+DonutSmp third-party code notices
+
+ModuleQuery.java includes modified portions of ControlF SearchQuery by ItMeCasey
+(Copyright (c) 2026 ItMeCasey), used under the MIT License. The item query syntax
+was adapted to local module metadata. No inventory or network code was copied.
+
+DonutClient.java includes a modified key-mapping registration pattern from
+Fabric API KeyMappingContextTest, Copyright (c) 2016, 2017, 2018, 2019 FabricMC,
+used under the Apache License, Version 2.0. It registers DonutSmp-specific,
+gameplay-only keys. The license texts accompany this notice.

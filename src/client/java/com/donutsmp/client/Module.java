@@ -1,7 +1,5 @@
 package com.donutsmp.client;
 
-import java.util.Locale;
-
 /** The labels describe what the client actually measures, not hidden server data. */
 enum Module {
     SUS_CHUNK(Group.DONUT, "Sus Chunk V2", "Flags geode blocks in visible underground terrain.", true,
@@ -70,9 +68,4 @@ enum Module {
         this.help = help;
     }
 
-    boolean matches(String query) {
-        var words = (title + " " + description + " " + group.name).toLowerCase(Locale.ROOT);
-        for (String token : query.split("\\s+")) if (!words.contains(token)) return false;
-        return true;
-    }
 }

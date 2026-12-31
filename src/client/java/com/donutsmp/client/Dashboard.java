@@ -29,6 +29,7 @@ final class Dashboard extends Screen {
     private Page page = Page.MODULES;
     private boolean library;
     private EditBox search;
+    private ModuleQuery query = ModuleQuery.parse("");
     private double scale, left, top, mx, my, scroll, targetScroll;
     private long lastFrame, toastUntil;
     private String toast = "";
@@ -65,7 +66,9 @@ final class Dashboard extends Screen {
         search.setBordered(false);
         search.setTextColor(Glass.TEXT);
         search.setValue(old);
-        search.setResponder(query -> {
+        query = ModuleQuery.parse(old);
+        search.setResponder(text -> {
+            query = ModuleQuery.parse(text);
             scroll = targetScroll = 0;
             page = Page.MODULES;
             focusId = null;
@@ -158,7 +161,7 @@ final class Dashboard extends Screen {
         panel(p, SEARCH.x, SEARCH.y, SEARCH.w, SEARCH.h);
         if (search.isFocused() || SEARCH.has(mx, my)) p.tile("hover", SEARCH.x, SEARCH.y, SEARCH.w, SEARCH.h);
         p.tile("search", 218, 470, 17, 17);
-        if (search.getValue().isEmpty() && !search.isFocused()) p.label("Search modules…", SEARCH_INPUT.x, 474, Glass.MUTED, false);
+        if (search.getValue().isEmpty() && !search.isFocused()) p.label("Search modules… try @render or #new", SEARCH_INPUT.x, 474, Glass.MUTED, false);
         search.extractRenderState(p.g, (int) mx, (int) my, delta);
         if (search.getValue().isBlank()) {
             p.tile("badge", 594, 466, 49, 24);
@@ -177,9 +180,8 @@ final class Dashboard extends Screen {
     }
 
     List<Module> shown() {
-        String query = search.getValue().strip().toLowerCase(Locale.ROOT);
         return Arrays.stream(Module.values())
-                .filter(m -> !query.isEmpty() ? m.matches(query) : library || m.group == group)
+                .filter(m -> !query.isEmpty() ? query.matches(m, prefs.active(m)) : library || m.group == group)
                 .toList();
     }
 
@@ -189,7 +191,7 @@ final class Dashboard extends Screen {
         boolean searching = !search.getValue().isBlank();
         header(p, searching ? "Search results" : library ? "All modules" : group.name,
                 modules.size() + (modules.size() == 1 ? " module" : " modules") + "  ·  " + enabled + " enabled",
-                searching ? "search" : library ? "grid" : group.icon, searching ? "GLOBAL SEARCH" : "MODULE LIBRARY", false);
+                searching ? "search" : library ? "grid" : group.icon, searching ? "@CATEGORY  /  #ENABLED  /  #NEW" : "MODULE LIBRARY", false);
         scrollLimit = Math.max(0, ((modules.size() + 1) / 2) * STEP - 9 - (LIST_BOTTOM - LIST_TOP));
         targetScroll = Math.min(scrollLimit, Math.max(0, targetScroll));
         scroll = Math.min(scrollLimit, Math.max(0, scroll));
