@@ -40,7 +40,7 @@ final class LiveTools {
     private static final Set<String> VALUABLES = Set.of("diamond_ore", "deepslate_diamond_ore", "emerald_ore",
             "deepslate_emerald_ore", "gold_ore", "deepslate_gold_ore", "spawner", "trial_spawner");
 
-    record Finding(String label, BlockPos position) {
+    record Finding(String label, BlockPos position, long seenAtTick) {
         String line() { return label + "  /  " + coordinates(position); }
     }
 
@@ -233,8 +233,10 @@ final class LiveTools {
     private void scan(LocalPlayer p) {
         Vec3 eye = p.getEyePosition();
         Vec3 forward = p.getLookAngle();
-        Vec3 side = new Vec3(-forward.z, 0, forward.x).normalize();
-        Vec3 up = side.cross(forward);
+        Vec3 horizontal = new Vec3(-forward.z, 0, forward.x);
+        // Looking straight up or down still needs a full fan, not 25 copies of one ray.
+        Vec3 side = horizontal.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : horizontal.normalize();
+        Vec3 up = side.cross(forward).normalize();
         var hits = new LinkedHashMap<BlockPos, BlockHitResult>();
         double[] spread = {-0.36, -0.18, 0, 0.18, 0.36};
         for (double x : spread) {
@@ -297,7 +299,7 @@ final class LiveTools {
         if (!prefs.active(module)) return;
         Finding old = next.get(module);
         if (old == null || eye.distanceToSqr(Vec3.atCenterOf(pos)) < eye.distanceToSqr(Vec3.atCenterOf(old.position()))) {
-            next.put(module, new Finding(label, pos));
+            next.put(module, new Finding(label, pos, ticks));
         }
     }
 
@@ -320,7 +322,7 @@ final class LiveTools {
         }
         if (SCANNERS.contains(module)) {
             Finding value = findings.get(module);
-            return List.of(value == null ? "Nothing seen yet. Look around with the dashboard closed." : value.line());
+            return List.of(value == null ? "Nothing seen yet. Look around with the dashboard closed." : "Last seen: " + value.line());
         }
         var p = mc.player;
         return switch (module) {
@@ -380,7 +382,7 @@ final class LiveTools {
         if (prefs.active(Module.STAFF) && !staff.isEmpty()) lines.add(staff.size() + " public staff labels");
         if (prefs.active(Module.SPAWNER)) lines.addAll(details(mc, Module.SPAWNER));
         for (var entry : findings.entrySet()) {
-            if (prefs.active(entry.getKey())) lines.add(entry.getValue().line());
+            if (prefs.active(entry.getKey()) && ticks - entry.getValue().seenAtTick() <= 20 * 10) lines.add(entry.getValue().line());
         }
         return lines;
     }

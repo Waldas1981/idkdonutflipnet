@@ -58,6 +58,12 @@ final class Preferences {
         save();
     }
 
+    void enableExploration() {
+        enabled.addAll(EnumSet.of(Module.RTP, Module.VISIBLE_ESP, Module.TRAP, Module.COORDS, Module.WAYPOINT));
+        hud = true;
+        save();
+    }
+
     int accent() { return amber ? 0xFFFFB477 : 0xFFABEDCC; }
 
     void save() {

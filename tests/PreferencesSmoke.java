@@ -39,6 +39,12 @@ public final class PreferencesSmoke {
         restored = new Preferences(file);
         check(restored.active(Module.HEALTH), "unknown ID does not discard valid toggles");
         check(restored.presetSize(1) == 1, "unknown ID does not discard valid preset entries");
+        restored.hud = false;
+        restored.enableExploration();
+        var quick = new Preferences(file);
+        check(quick.hud && quick.enabled.containsAll(EnumSet.of(Module.RTP, Module.VISIBLE_ESP, Module.TRAP,
+                Module.COORDS, Module.WAYPOINT, Module.HEALTH)), "quick start restores HUD and retains other toggles");
+        check(!quick.autoDeepslate && quick.presetSize(1) == 1, "quick start leaves automation and saved presets alone");
         check(Module.CHUNK_PLUS.matches("better finder") && !Module.CHUNK.matches("better finder"), "multiword search");
         try (var files = Files.list(file.getParent())) {
             check(files.count() == 1, "temporary files removed");

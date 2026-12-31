@@ -332,7 +332,14 @@ final class Dashboard extends Screen {
                 toast("Preset " + n + " loaded");
             });
         }
-        p.label("Profiles store module toggles locally. Appearance settings are shared.", 232, 264, Glass.QUIET, false);
+        p.tile("selected", 216, 246, 584, 86);
+        p.label("EXPLORATION QUICK START", 232, 261, prefs.accent(), true);
+        p.paragraph("Turn on RTP Base Finder, Visible ESP, Anti Trap, Coordinates and Waypoint. Restores the HUD without changing your other module choices.", 232, 283, 390, 3, Glass.MUTED);
+        button(p, "profile.explore", "Enable tools", new Box(659, 272, 123, 33), () -> {
+            prefs.enableExploration();
+            toast("Exploration tools and HUD enabled");
+        });
+        p.label("Quick Start does not send commands or start a teleport.", 232, 349, Glass.QUIET, false);
     }
 
     private void settings(Glass p) {
