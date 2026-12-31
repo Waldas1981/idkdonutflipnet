@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class LiveTools {
     private static final EnumSet<Module> SCANNERS = EnumSet.of(Module.SUS_CHUNK, Module.CHUNK_PLUS, Module.LUCKY,
-            Module.CHUNK, Module.RTP, Module.TUNNEL, Module.NETHERITE);
+            Module.CHUNK, Module.TUNNEL, Module.NETHERITE);
     private static final Pattern STAFF_RANK = Pattern.compile("(?i)\\[(owner|admin|administrator|staff|sr[ ._-]?mod|moderator|mod|helper)\\]");
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final Set<String> STORAGE = Set.of("chest", "trapped_chest", "barrel", "ender_chest", "hopper");
@@ -51,6 +51,8 @@ final class LiveTools {
     private List<VisibleMarkers.Target> visibleTargets = List.of();
     private final KeyMapping rtpKey;
     private BlockPos marker;
+    private String markerName;
+    private boolean cluePinned;
     private List<String> staff = List.of();
     private String trap;
     private long ticks;
@@ -77,6 +79,8 @@ final class LiveTools {
             findings.clear();
             previous = null;
             marker = null;
+            markerName = null;
+            cluePinned = false;
             staff = List.of();
             trap = null;
             ticks = 0;
@@ -99,7 +103,8 @@ final class LiveTools {
         previous = now;
         if (!prefs.active(Module.VISIBLE_ESP)) visibleTargets = List.of();
         if (ticks % 6 == 0) trap = prefs.active(Module.TRAP) ? inspectPath(p) : null;
-        if (looking && ticks % 8 == 0 && (prefs.active(Module.VISIBLE_ESP)
+        if (looking && ticks % 8 == 0 && level.hasChunk(p.blockPosition().getX() >> 4, p.blockPosition().getZ() >> 4)
+                && (prefs.active(Module.VISIBLE_ESP)
                 || survey.phase() == RtpSurvey.Phase.LOOKING || !java.util.Collections.disjoint(prefs.enabled, SCANNERS))) {
             scan(p);
         }
@@ -120,19 +125,55 @@ final class LiveTools {
                 && survey.phase() != RtpSurvey.Phase.WAITING && survey.phase() != RtpSurvey.Phase.LOOKING;
     }
 
+    boolean canScanHere() {
+        return prefs.active(Module.RTP) && level != null && survey.phase() != RtpSurvey.Phase.WAITING
+                && survey.phase() != RtpSurvey.Phase.LOOKING;
+    }
+
+    boolean startLocalSurvey() {
+        if (!canScanHere()) return false;
+        survey.arrive();
+        return true;
+    }
+
+    boolean surveyed(SurveyHeading heading) { return survey.checked(heading); }
+    boolean hasClue() { return prefs.active(Module.RTP) && survey.strongest() != null; }
+    boolean hasMarker() { return marker != null; }
+
+    boolean pinClue() {
+        var clue = survey.strongest();
+        if (!hasClue() || clue == null) return false;
+        marker = new BlockPos(clue.x(), clue.y(), clue.z());
+        markerName = clue.name();
+        cluePinned = true;
+        return true;
+    }
+
+    void clearMarker() {
+        marker = null;
+        markerName = null;
+        cluePinned = false;
+    }
+
     private String rtpHint(Minecraft mc) {
         String key = rtpKey.isUnbound() ? "Dashboard > Send /rtp" : rtpKey.getTranslatedKeyMessage().getString() + " sends /rtp once";
-        return mc.isLocalServer() ? "Use a long teleport in this world to test the survey" : key;
+        return mc.isLocalServer() ? "Open RTP Base Finder and choose Scan here" : key;
     }
 
     private String rtpStatus(Minecraft mc) {
         return switch (survey.phase()) {
             case READY -> rtpHint(mc);
             case WAITING -> "Awaiting teleport (" + survey.seconds() + "s) / follow server prompts";
-            case LOOKING -> "Look around (" + survey.seconds() + "s) / " + survey.count() + " visible clues";
+            case LOOKING -> {
+                SurveyHeading facing = heading(mc.player);
+                SurveyHeading next = survey.nextHeading(facing);
+                String cue = facing == null ? "Look toward the horizon" : next == null ? "Check paths and nearby entrances" : "Look " + next;
+                yield cue + " / " + survey.directions() + "/8 directions / " + survey.seconds() + "s";
+            }
             case FOUND -> "Possible structure / inspect the visible clues";
             case EMPTY -> "No visible clues / " + rtpHint(mc);
-            case INCONCLUSIVE -> "No confirmed cluster / " + rtpHint(mc);
+            case INCONCLUSIVE -> survey.directions() < 8 ? "Partial survey / " + survey.directions() + "/8 directions viewed"
+                    : "Only isolated clues; no visible cluster";
             case TIMED_OUT -> "Teleport not observed / " + rtpHint(mc);
         };
     }
@@ -217,7 +258,7 @@ final class LiveTools {
             }
         }
         findings.putAll(nearest);
-        survey.observe(visibleClues);
+        survey.observe(heading(p), visibleClues);
         visibleTargets = hints.stream().sorted(Comparator.comparingDouble(t -> t.point().distanceToSqr(eye))).limit(4).toList();
     }
 
@@ -239,13 +280,22 @@ final class LiveTools {
 
     List<String> details(Minecraft mc, Module module) {
         if (mc.player == null || mc.level == null) return List.of("Join a world to see live data.");
+        if (module == Module.RTP) {
+            List<String> status = new ArrayList<>();
+            status.add(rtpStatus(mc));
+            var clue = survey.strongest();
+            if (clue != null) {
+                String kinds = survey.evidence().stream().map(RtpSurvey.Clue::name).collect(java.util.stream.Collectors.joining(" + "));
+                status.add("Seen: " + kinds);
+                status.add("Lead: " + clue.location() + " / " + navigation(mc.player, new BlockPos(clue.x(), clue.y(), clue.z())));
+            } else {
+                status.add("Only nearby, exposed blocks count as clues.");
+            }
+            status.add(survey.directions() + "/8 directions viewed · " + survey.count() + " unique clues");
+            return status;
+        }
         if (SCANNERS.contains(module)) {
             Finding value = findings.get(module);
-            if (module == Module.RTP) {
-                var clue = survey.strongest();
-                return clue == null ? List.of(rtpStatus(mc), "Only visible, nearby clues are checked.")
-                        : List.of(rtpStatus(mc), clue.name() + " / " + clue.location(), survey.count() + " unique clues in this survey");
-            }
             return List.of(value == null ? "Nothing seen yet. Look around with the dashboard closed." : value.line());
         }
         var p = mc.player;
@@ -268,7 +318,7 @@ final class LiveTools {
             case HEALTH -> List.of((Math.ceil(p.getHealth()) / 2) + " hearts");
             case HUNGER -> List.of(p.getFoodData().getFoodLevel() + " / 20 food points");
             case CONNECTION -> List.of(connection(mc));
-            case MARK, WAYPOINT -> List.of(marker == null ? "No position saved in this level" : coordinates(marker) + "  /  " + distance(p));
+            case MARK, WAYPOINT -> List.of(marker == null ? "No position saved in this level" : markerName + " / " + coordinates(marker) + " / " + navigation(p, marker));
             case COPY, COORDS -> List.of(coordinates(p.blockPosition()) + "  /  " + mc.level.dimension().identifier().getPath());
             case FPS -> List.of(mc.getFps() + " FPS");
             case SESSION -> List.of(session());
@@ -283,7 +333,8 @@ final class LiveTools {
         if (prefs.active(Module.RTP)) {
             lines.add("RTP / " + rtpStatus(mc));
             var clue = survey.strongest();
-            if (clue != null) lines.add(clue.name() + " / " + clue.location());
+            if (clue != null) lines.add("Lead / " + navigation(p, new BlockPos(clue.x(), clue.y(), clue.z())));
+            else if (survey.phase() == RtpSurvey.Phase.INCONCLUSIVE) lines.add("Scan here again, or " + rtpHint(mc));
         }
         if (prefs.active(Module.VISIBLE_ESP) && !visibleTargets.isEmpty()) {
             lines.add("Visible ESP / " + visibleTargets.getFirst().name());
@@ -296,7 +347,9 @@ final class LiveTools {
         }
         if (prefs.active(Module.HUNGER) && p.getFoodData().getFoodLevel() <= 6) lines.add("Low hunger / cannot sprint");
         if (prefs.active(Module.COORDS)) lines.add(coordinates(p.blockPosition()) + "  /  " + mc.level.dimension().identifier().getPath());
-        if (prefs.active(Module.WAYPOINT) && marker != null) lines.add("Marker / " + distance(p));
+        if (marker != null && (cluePinned || prefs.active(Module.WAYPOINT))) {
+            lines.add("Pinned " + markerName + " / " + navigation(p, marker));
+        }
         if (prefs.active(Module.FPS)) lines.add(mc.getFps() + " FPS");
         if (prefs.active(Module.CONNECTION)) lines.add(connection(mc));
         if (prefs.active(Module.SESSION)) lines.add("Session / " + session());
@@ -311,6 +364,8 @@ final class LiveTools {
     void mark(Minecraft mc) {
         if (mc.player != null) {
             marker = mc.player.blockPosition();
+            markerName = "position";
+            cluePinned = false;
             notice(mc, "Marker saved / " + coordinates(marker));
         }
     }
@@ -323,7 +378,19 @@ final class LiveTools {
     }
 
     private static void notice(Minecraft mc, String value) { mc.gui.hud.setOverlayMessage(Component.literal(value), false); }
-    private String distance(LocalPlayer p) { return Math.round(p.position().distanceTo(Vec3.atCenterOf(marker))) + " m away"; }
+    private static SurveyHeading heading(LocalPlayer p) {
+        if (p == null) return null;
+        var look = p.getLookAngle();
+        return look.x * look.x + look.z * look.z < .25 ? null : SurveyHeading.fromVector(look.x, look.z);
+    }
+
+    private static String navigation(LocalPlayer p, BlockPos destination) {
+        var delta = Vec3.atCenterOf(destination).subtract(p.position());
+        double flat = Math.hypot(delta.x, delta.z);
+        String travel = flat < 1 ? "at this position" : Math.round(flat) + " m " + SurveyHeading.fromVector(delta.x, delta.z);
+        int elevation = destination.getY() - p.blockPosition().getY();
+        return elevation == 0 ? travel : travel + " / " + Math.abs(elevation) + " m " + (elevation > 0 ? "up" : "down");
+    }
     private String session() { long sec = ticks / 20; return "%02d:%02d:%02d".formatted(sec / 3600, sec / 60 % 60, sec % 60); }
 
     private static String armor(LocalPlayer p) {

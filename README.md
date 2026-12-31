@@ -5,7 +5,7 @@ A client-side Fabric mod for **Minecraft Java 26.3**. The dashboard follows the 
 ## Build and install
 
 1. Use a **Java 25 JDK**. From this directory run `./gradlew build` (on Windows: `gradlew.bat build`). The first build downloads Gradle and the Minecraft/Fabric dependencies.
-2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.1.0.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
+2. Install **Fabric Loader 0.20.1 or newer for Minecraft 26.3**. Add Fabric API for 26.3 and the `DonutSmp-1.2.0.jar` in `build/libs/` to the profile's `mods` directory. No server-side install is needed.
 3. Join a world and press **`[`**. Use the category rail or **Ctrl+F** to search across all categories. Click a switch to enable a module, or click its card/gear for details and live status. **Esc** goes back or closes the dashboard. Shortcuts can be rebound in **Options → Controls → Key Binds → DonutSmp**.
 
 The folder button saves or restores two presets. The grid lists every module; the gear controls blur, HUD visibility, and mint/amber accents. Toggles start off and persist in `config/donutsmp.properties` under the launcher profile. Session observations and quick markers are not saved to disk.
@@ -20,7 +20,7 @@ The folder button saves or restores two presets. The grid lists every module; th
 | Staff List | Lists explicit staff labels already visible on the public tab list or its team decorations. |
 | Chunk Finder | Records visible underground storage and lights with chunk coordinates. |
 | Spawner Order | Counts bones and arrows in your own inventory and lets you copy the tally. |
-| Rtp Base Finder | Press `J` or choose **Send /rtp once** to request a teleport on a server that supports `/rtp`. Follow the server menu or confirmation yourself. Once you arrive, look around for up to 60 seconds. The HUD suggests investigating a nearby cluster of visible clues or trying another location manually. |
+| Rtp Base Finder | Open its card and choose **Scan here**, or press `J` to request one `/rtp` on a server that supports it. Follow server prompts and the HUD compass to view eight directions. **Pin clue** adds the strongest exposed lead to the HUD with distance, heading and elevation. |
 | Tunnel Base Finder | Checks visible underground floor spots for a narrow passage. |
 | Netherite Finder | Records exposed ancient debris in the Nether. |
 | Anti Trap | Warns about lava or steep drops immediately ahead. It does not stop movement or damage. |
@@ -39,4 +39,4 @@ Finders are **line-of-sight clues**, not hidden-base or buried-ore detectors, an
 
 The included dashboard font is Manrope (SIL Open Font License 1.1; see `src/main/resources/assets/donutsmp/font/OFL-Manrope.txt`).
 
-For a manual RTP test, enable **Rtp Base Finder** in a local test world and use a long `/tp`. Put a chest and crafting table near each other and look at both. The HUD should report a possible structure; scanning empty terrain should instead end with a manual retry prompt. To test **Visible ESP**, look at an exposed diamond ore, then put an opaque block between you and the ore and verify its bracket disappears.
+For a manual RTP test, enable **Rtp Base Finder** in a local test world and use **Scan here**. Put a chest and crafting table near each other and look at both. The HUD should report a possible structure; viewing all eight directions in empty terrain should end with a manual retry prompt, while an incomplete sweep should be marked partial. A heading indicates where you looked, not that every block in that direction was checked. Use **Render → Waypoint → Clear marker** to remove a pin. To test **Visible ESP**, look at an exposed diamond ore, then put an opaque block between you and the ore and verify its bracket disappears.

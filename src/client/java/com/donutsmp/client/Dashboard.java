@@ -259,6 +259,15 @@ final class Dashboard extends Screen {
                 || m == Module.CHUNK || m == Module.RTP || m == Module.TUNNEL || m == Module.NETHERITE || m == Module.TRAP || m == Module.VISIBLE_ESP;
         if (!prefs.active(m) && needsToggle) rows = List.of(inactive);
         for (int i = 0; i < Math.min(rows.size(), 6); i++) p.fit(rows.get(i), 231, 241 + i * 15, 549, Glass.TEXT, false);
+        if (m == Module.RTP && prefs.active(m)) {
+            int x = 231;
+            for (var heading : SurveyHeading.values()) {
+                boolean checked = live.surveyed(heading);
+                p.tile(checked ? "selected" : "badge", x, 312, 60, 26);
+                p.center(heading.name(), x + 30, 320, checked ? prefs.accent() : Glass.QUIET, true);
+                x += 69;
+            }
+        }
         if (rows.size() > 6) p.label("+ " + (rows.size() - 6) + " more (copy for full list)", 231, 332, Glass.QUIET, false);
         if (!(rows.size() == 1 && rows.getFirst().equals(inactive))) {
             var status = List.copyOf(rows);
@@ -271,14 +280,27 @@ final class Dashboard extends Screen {
             prefs.wideScan = !prefs.wideScan;
             prefs.save();
         });
-        if (m == Module.RTP && live.canRequestRtp(minecraft)) button(p, "details.rtp", "Send /rtp once", new Box(344, 367, 130, 31), () -> {
-            // Close our screen before requesting, so any server teleport menu can open normally.
-            onClose();
-            live.requestRtp(minecraft);
-        });
+        if (m == Module.RTP && prefs.active(m)) {
+            if (live.canScanHere()) button(p, "details.scan", "Scan here", new Box(343, 367, 104, 31), () -> {
+                if (live.startLocalSurvey()) onClose();
+            });
+            if (live.canRequestRtp(minecraft)) button(p, "details.rtp", "Send /rtp once", new Box(455, 367, 108, 31), () -> {
+                onClose();
+                live.requestRtp(minecraft);
+            });
+            if (live.hasClue()) button(p, "details.pin", "Pin clue", new Box(571, 367, 103, 31), () -> {
+                if (live.pinClue()) toast("Clue pinned to your HUD");
+            });
+            button(p, "details.visible", prefs.active(Module.VISIBLE_ESP) ? "Markers: On" : "Markers: Off",
+                    new Box(682, 367, 118, 31), () -> prefs.toggle(Module.VISIBLE_ESP));
+        }
         if (m == Module.WAYPOINT || m == Module.MARK) button(p, "details.mark", "Mark position", new Box(344, 367, 130, 31), () -> {
             live.mark(minecraft);
             toast("Position saved");
+        });
+        if (m == Module.WAYPOINT && live.hasMarker()) button(p, "details.clear", "Clear marker", new Box(486, 367, 130, 31), () -> {
+            live.clearMarker();
+            toast("Marker cleared");
         });
     }
 

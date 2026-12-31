@@ -26,12 +26,28 @@ final class RtpSurvey {
     private int remaining;
     private final List<Clue> clues = new ArrayList<>();
     private Clue strongest;
-    private boolean scanned;
+    private List<Clue> evidence = List.of();
+    private final EnumSet<SurveyHeading> checked = EnumSet.noneOf(SurveyHeading.class);
 
     Phase phase() { return phase; }
     Clue strongest() { return strongest; }
     int seconds() { return (remaining + 19) / 20; }
     int count() { return clues.size(); }
+    List<Clue> evidence() { return evidence; }
+    boolean checked(SurveyHeading heading) { return checked.contains(heading); }
+    int directions() { return checked.size(); }
+
+    /** Suggest the nearest direction not yet viewed; ties favor turning right. */
+    SurveyHeading nextHeading(SurveyHeading facing) {
+        if (facing == null || !checked.contains(facing)) return facing;
+        for (int turn = 1; turn <= 4; turn++) {
+            SurveyHeading right = facing.clockwise(turn);
+            if (!checked.contains(right)) return right;
+            SurveyHeading left = facing.clockwise(8 - turn);
+            if (!checked.contains(left)) return left;
+        }
+        return null;
+    }
 
     void reset() { start(Phase.READY, 0); }
 
@@ -48,37 +64,48 @@ final class RtpSurvey {
         this.remaining = remaining;
         this.clues.clear();
         this.strongest = null;
-        this.scanned = false;
+        this.evidence = List.of();
+        this.checked.clear();
     }
 
     void tick(boolean surveyingWorld) {
         if (phase == Phase.WAITING) {
             if (--remaining <= 0) phase = Phase.TIMED_OUT;
         } else if (phase == Phase.LOOKING && surveyingWorld) {
-            if (--remaining <= 0) phase = scanned && clues.isEmpty() ? Phase.EMPTY : Phase.INCONCLUSIVE;
+            if (--remaining <= 0) phase = checked.size() == SurveyHeading.values().length && clues.isEmpty()
+                    ? Phase.EMPTY : Phase.INCONCLUSIVE;
         }
     }
 
-    void observe(List<Clue> visible) {
+    void observe(SurveyHeading heading, List<Clue> visible) {
         if (phase != Phase.LOOKING) return;
-        scanned = true;
+        if (heading != null) checked.add(heading);
         for (Clue clue : visible) {
             if (clues.stream().anyMatch(clue::sameBlock)) continue;
             if (clues.size() == MAX_CLUES) clues.removeFirst();
             clues.add(clue);
         }
         strongest = clues.isEmpty() ? null : clues.getLast();
+        evidence = strongest == null ? List.of() : List.of(strongest);
+        int bestScore = 0;
         for (Clue center : clues) {
             if (center.kind() != Kind.STORAGE) continue;
-            EnumSet<Kind> kinds = EnumSet.noneOf(Kind.class);
-            for (Clue item : clues) if (center.within(item)) kinds.add(item.kind());
-            if (kinds.size() >= 2) {
-                strongest = center;
-                phase = Phase.FOUND;
-                remaining = 0;
-                return;
+            var kinds = EnumSet.noneOf(Kind.class);
+            var support = new ArrayList<Clue>();
+            support.add(center);
+            kinds.add(center.kind());
+            for (Clue item : clues) {
+                if (center.within(item) && kinds.add(item.kind())) support.add(item);
             }
-            strongest = center;
+            if (support.size() > bestScore) {
+                bestScore = support.size();
+                strongest = center;
+                evidence = List.copyOf(support);
+            }
+        }
+        if (bestScore >= 2) {
+            phase = Phase.FOUND;
+            remaining = 0;
         }
     }
 }
