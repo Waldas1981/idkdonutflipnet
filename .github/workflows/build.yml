@@ -23,16 +23,19 @@ jobs:
           if-no-files-found: error
 
       - name: Install virtual display dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers vulkan-tools
       - name: Run Minecraft client integration test
         timeout-minutes: 6
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          SDL_VIDEO_DRIVER: x11
         run: |
           mkdir -p build
+          export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
           if ! timeout --kill-after=15s 170s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew runClientGameTest --console=plain > build/client-integration.log 2>&1; then
             tail -80 build/client-integration.log
-            details=$(tail -55 build/client-integration.log)
+            details=$(grep -E 'DONUT_TEST:|Caused by:|AssertionError:|Exception:|Failed to create backend|Task .* FAILED' build/client-integration.log | tail -35 || true)
+            if [[ -z "$details" ]]; then details=$(tail -50 build/client-integration.log); fi
             details=${details//'%'/'%25'}
             details=${details//$'\n'/'%0A'}
             details=${details//$'\r'/'%0D'}
