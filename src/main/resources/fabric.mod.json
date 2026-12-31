@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "donutsmp",
+  "version": "${version}",
+  "name": "DonutSmp",
+  "description": "A glass dashboard, exploration tools, and a customizable HUD.",
+  "icon": "assets/donutsmp/textures/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.donutsmp.client.DonutClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}

@@ -1,0 +1,23 @@
+name: Build Fabric mod
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./tests/check.sh
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DonutSmp-Fabric-26.3
+          path: build/libs/*.jar
+          if-no-files-found: error
